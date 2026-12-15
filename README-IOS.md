@@ -321,8 +321,9 @@ npm run ios:assets     # = capacitor-assets generate --ios
 
 ## 8. 심사 제출 (App Store Connect)
 
-`docs/app-store-listing-ko.md` 의 한국어 메타데이터와 `docs/app-store-listing-en.md` 의
-영어 메타데이터를 그대로 붙여넣는다.
+스토어 문구(4개 언어)는 `node scripts/ios-update-metadata.mjs --apply` 로 올린다 — 문구 원본은 그 스크립트의
+`COPY` 이고, 공통 정보(URL·연락처)는 `docs/app-store-metadata.md` 에 있다. `docs/app-store-listing-*.md` 는
+오래된 초안이라 문구를 그대로 붙여넣지 않는다.
 
 ### 8-1. App Review 정보
 

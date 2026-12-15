@@ -1,7 +1,7 @@
 /**
- * App Store Connect — 스토어 문구(메타데이터)를 "꿈을 이루게 해주는 앱" 컨셉으로 갱신한다.
+ * App Store Connect — 스토어 문구(메타데이터)를 "꿈을 적으면 오늘의 한 걸음" 메시지로 갱신한다.
  *
- * 문구 원본: docs/app-store-metadata.md (4개 언어). 설명·키워드는 출시된 버전에서 수정할 수
+ * 문구 원본: 아래 COPY (4개 언어) — 이 파일이 유일한 원본이다. 설명·키워드는 출시된 버전에서 수정할 수
  * 없으므로(Apple 정책) 편집 가능한 새 앱 버전을 만들어 스테이징하고, 심사 없이 즉시 반영되는
  * 프로모션 텍스트만 라이브 버전에 바로 적용한다.
  *
@@ -66,46 +66,49 @@ const LIVE_VERSION_STATES = new Set(["READY_FOR_DISTRIBUTION", "ACCEPTED"]);
 const SUPPORT_URL = "https://my-successful-future.vercel.app";
 const MARKETING_URL = "https://my-successful-future.vercel.app";
 
-// ───────────────────── 문구 (docs/app-store-metadata.md) ─────────────────────
+// ───────────── 문구 (유일한 원본 — docs/app-store-metadata.md 는 이곳을 가리킨다) ─────────────
 
 const COPY = {
   "en-US": {
     promotionalText:
-      "Your future becomes what you believe. Daily affirmations from your future self.",
+      "Write your dream and Anima turns it into today's step, with a morning line from your future self to help you take it. 14 days free, no ads.",
     keywords:
       "motivation,affirmations,daily quote,goals,habits,widget,self care,dream,mindset",
     whatsNew:
       "Start without an account: try Anima first and link your account later, when you want to keep your records. Onboarding now offers example dreams you can tap to fill in. Share your streak as a card. The morning affirmation notification no longer disappears after a day, and a small in-app card lets you tell us what to improve. Plus small fixes.",
-    description: `What if there was an app that made your dreams come true?
+    description: `Write your dream. Get today's step toward it.
 
-Not by magic. By the oldest rule there is: you become what you believe.
+Anima turns the dream you're chasing into one small step for today — and every morning, a line from your future self to help you take it. No elaborate planner. About a minute a day.
 
-Every great life you admire started the same way — as a belief someone refused to put down. Anima takes that belief and turns it into something you actually do every day, in about a minute.
+■ Your dream sets today's step
+Write the dream you're going after. Anima breaks it into today's actions, small enough that you'll actually do them, and you check each one off with a single tap.
 
-■ You become what you believe
-Your mind moves toward whatever you keep telling it. So tell it something worth becoming. Write down the person you're growing into, and every morning your future self speaks back to you — one line, written for the future you described.
+■ Your future becomes what you believe
+Your mind moves toward whatever you keep telling it. Write down the person you're becoming, retype that affirmation each morning, and watch your streak grow. Small repetitions become identity.
 
-■ See the power of affirmations for yourself
-You don't have to take anyone's word for it. Write one affirmation a day for two weeks and notice how differently you walk into the day. That's the whole experiment, and you're the only proof you need.
+■ A line from your future self, every morning
+Each day's card is shaped by your dream and today's actions, with words from real mentors — from Seneca to modern voices. Never a fabricated quote.
 
-■ You can be great too
-Greatness isn't something you're born holding. It's built by people who kept believing on the ordinary days — the ones with no motivation and nobody watching. Anima is made for exactly those days.
+■ End the day with three wins
+Each evening, note what went well. It counters negativity bias and lets you see your growth add up, day by day.
 
 ■ Starting is the whole thing
-Most dreams don't die from a lack of talent. They die because the first step never happens. So make today the first step, and make it small enough that you'll actually take it.
+Most dreams don't die from a lack of talent. They die because the first step never happens. Make today the first step.
 
 ■ What's inside
-· Daily affirmations & motivation — a line matched to the future you're building
-· Personalized to you — shaped by the future self you describe and today's goals
-· Real mentors, real words — from Seneca to modern voices, never a fabricated quote
-· Daily intention writing — trace a short affirmation and set your mindset for the day
-· Wins journal — note what went well today and give yourself the credit
-· Calm by design — no ads, no tracking, no notification spam
+· Today's actions — your dream, broken into one-tap daily steps
+· Daily affirmations — retype your future-self line and build a streak
+· Personalized motivation — a daily line matched to your dream and today's goals
+· AI coach — ask about your goals and get answers shaped by your dream
+· Real mentors, real words — curated quotes, never fabricated
+· Three wins journal — give yourself credit every evening
+· Home Screen and Lock Screen widgets — today's line and checklist at a glance
+· Gentle reminders — morning and evening, and quiet once you've checked in
 
-■ Why Anima is different
-· Zero ads, zero tracking — we never collect your advertising ID
-· No fake quotes — only curated words from real people who actually said them
-· One-time purchase, yours for life — no subscriptions, ever
+■ Calm by design
+· No ads, no tracking — we never collect your advertising ID
+· 14-day free trial — try everything before you decide
+· Four languages — English, 한국어, Español, 中文
 
 Your dream doesn't need a perfect plan. It needs a first step, taken today.
 
@@ -113,83 +116,89 @@ Take it with Anima.`,
   },
   ko: {
     promotionalText:
-      "나의 미래는 내가 믿는 대로 됩니다. 미래의 내가 오늘의 나에게 건네는, 매일 한 줄의 확언으로 하루를 시작하세요.",
+      "꿈을 적으면 오늘의 한 걸음이 정해지고, 매일 아침 미래의 나의 한 마디가 그 걸음을 밀어 줍니다. 14일 무료, 광고 없음.",
     keywords:
       "동기부여,확언,다짐,명언,목표,습관,위젯,자기계발,꿈,성공,멘토,루틴,마인드셋,긍정,자존감",
     whatsNew:
       "로그인 없이 바로 시작할 수 있어요 — 먼저 써 보고, 기록을 지키고 싶어지면 그때 계정을 연결하세요. 온보딩에서 꿈 예시를 탭해 바로 채울 수 있고, 스트릭을 카드로 공유할 수 있어요. 아침 다짐 알림이 하루 만에 사라지던 문제를 고쳤고, 앱 안에서 짧게 의견을 보낼 수 있는 카드가 생겼어요. 소소한 개선도 함께 했습니다.",
-    description: `꿈을 이루어주는 앱이 있다면 어떨까요?
+    description: `꿈을 적으세요. 오늘의 한 걸음이 정해집니다.
 
-마법이 아닙니다. 가장 오래된 진리 하나 때문입니다 — 사람은 자신이 믿는 대로 됩니다.
+Anima는 당신이 좇는 꿈을 오늘 할 작은 한 걸음으로 바꾸고, 매일 아침 그 걸음을 떼게 해 줄 미래의 나의 한 마디를 건넵니다. 거창한 계획표는 필요 없어요. 하루 1분이면 충분합니다.
 
-당신이 우러러보는 모든 위대한 삶도 똑같이 시작됐습니다. 누군가 끝내 놓지 않은 하나의 믿음으로요. Anima는 그 믿음을 매일 1분, 당신이 실제로 하는 행동으로 바꿔 줍니다.
+■ 꿈이 오늘의 한 걸음을 정합니다
+이루고 싶은 꿈을 적어두면, Anima가 그 꿈을 실제로 해낼 만큼 작은 오늘의 행동으로 나눠 줍니다. 해낸 행동은 한 번만 탭해서 체크하세요.
 
-■ 믿는 대로 된다
-마음은 당신이 되뇌는 쪽으로 움직입니다. 그러니 될 만한 가치가 있는 것을 들려주세요. 되어가고 싶은 사람을 적어두면, 매일 아침 미래의 당신이 답합니다 — 당신이 그려둔 미래를 위해 쓰인 단 한 줄로요.
+■ 나의 미래는 내가 믿는 대로 됩니다
+마음은 당신이 계속 들려주는 말을 향해 움직입니다. 되어가고 싶은 나를 다짐으로 적어두고 매일 아침 따라 쓰며 연속일을 쌓아 보세요. 작은 반복이 정체성이 됩니다.
 
-■ 확언의 힘을 직접 확인하세요
-누구의 말도 믿을 필요 없어요. 하루 한 줄씩 2주만 확언을 적어보고, 하루를 맞이하는 태도가 얼마나 달라지는지 느껴보세요. 그게 실험의 전부이고, 증거는 당신 자신이면 충분합니다.
+■ 매일 아침, 미래의 나의 한 마디
+오늘의 카드는 당신의 꿈과 오늘의 행동에 맞춰 만들어지고, 세네카부터 현대의 목소리까지 실존 멘토의 문장이 함께 도착합니다. 지어낸 명언은 없습니다.
 
-■ 당신도 위대해질 수 있어요
-위대함은 타고나는 것이 아닙니다. 의욕도 없고 아무도 보지 않는 평범한 날에도 계속 믿은 사람들이 쌓아 올린 것이죠. Anima는 바로 그런 날을 위해 만들어졌습니다.
+■ 잘한 일 3가지로 하루를 마무리
+저녁마다 오늘 잘한 일을 적어 보세요. 부정 편향을 누르고, 날마다 쌓이는 성장을 눈으로 확인하게 됩니다.
 
 ■ 시작이 전부입니다
-대부분의 꿈은 재능이 없어서 죽지 않습니다. 첫걸음을 떼지 않아서 죽습니다. 그러니 오늘을 첫걸음으로 삼되, 실제로 뗄 수 있을 만큼 작게 만드세요.
+대부분의 꿈은 재능이 부족해서 사라지지 않습니다. 첫걸음을 끝내 떼지 못해서 사라집니다. 오늘을 첫걸음으로 만드세요.
 
 ■ 이런 것들이 담겨 있어요
-· 매일의 확언과 동기부여 — 당신이 만들어가는 미래에 맞춘 한 줄
-· 나에게 맞춤 — 당신이 그린 미래의 나와 오늘의 목표를 반영
-· 진짜 멘토, 진짜 말 — 세네카부터 현대의 목소리까지, 지어낸 명언은 없습니다
-· 매일의 다짐 쓰기 — 짧은 확언을 따라 적으며 하루의 마음가짐을 다잡아요
-· 잘한 일 기록 — 오늘 잘한 일을 적고 스스로를 인정해 주세요
-· 조용한 설계 — 광고 없음, 추적 없음, 알림 폭탄 없음
+· 오늘의 행동 — 꿈을 원탭으로 체크하는 매일의 걸음으로
+· 매일의 확언 — 미래의 나를 담은 다짐을 따라 쓰며 연속일 쌓기
+· 나에게 맞춘 동기부여 — 꿈과 오늘의 목표에 맞춘 매일의 한 줄
+· AI 코치 — 목표에 대해 물으면 내 꿈에 맞춘 답을 건넵니다
+· 진짜 멘토의 진짜 문장 — 엄선한 명언만, 지어낸 문장은 없습니다
+· 잘한 일 기록 — 저녁마다 스스로에게 공을 돌려주세요
+· 홈 화면·잠금화면 위젯 — 오늘의 한 줄과 체크리스트를 한눈에
+· 조용한 알림 — 아침과 저녁 한 번씩, 이미 했으면 울리지 않아요
 
-■ Anima가 다른 이유
-· 광고 0, 추적 0 — 광고 식별자를 절대 수집하지 않습니다
-· 가짜 명언 없음 — 실제로 그 말을 한 사람들의 검증된 문장만
-· 한 번 구매로 평생 — 구독은 영원히 없습니다
+■ 방해하지 않는 설계
+· 광고 0, 추적 0 — 광고 식별자를 수집하지 않습니다
+· 14일 무료 체험 — 모든 기능을 써 보고 결정하세요
+· 4개 언어 — 한국어, English, Español, 中文
 
-당신의 꿈에 완벽한 계획은 필요 없습니다. 필요한 건 오늘 뗀 첫걸음 하나입니다.
+당신의 꿈에 완벽한 계획은 필요 없습니다. 오늘 뗀 첫걸음이면 충분합니다.
 
-Anima와 함께 떼어보세요.`,
+Anima와 함께 그 걸음을 떼세요.`,
   },
   "es-ES": {
     promotionalText:
-      "Tu futuro se convierte en lo que crees. Afirmaciones diarias de tu yo del futuro.",
+      "Escribe tu sueño y Anima lo convierte en el paso de hoy, con una frase de tu yo del futuro cada mañana para que lo des. 14 días gratis, sin anuncios.",
     keywords:
       "motivación,afirmaciones,frase diaria,metas,hábitos,widget,sueño,mentalidad",
     whatsNew:
       "Empieza sin cuenta: prueba Anima primero y vincula tu cuenta más tarde, cuando quieras conservar tus registros. El onboarding ahora ofrece sueños de ejemplo que puedes tocar para rellenar. Comparte tu racha como una tarjeta. La notificación matutina de la afirmación ya no desaparece al día siguiente, y una pequeña tarjeta dentro de la app te permite decirnos qué mejorar. Además, pequeñas correcciones.",
-    description: `¿Y si hubiera una app que hiciera realidad tus sueños?
+    description: `Escribe tu sueño. Recibe el paso de hoy hacia él.
 
-No por arte de magia. Por la regla más antigua que existe: te conviertes en lo que crees.
+Anima convierte el sueño que persigues en un pequeño paso para hoy y, cada mañana, te trae una frase de tu yo del futuro para ayudarte a darlo. Sin agendas complicadas. Cerca de un minuto al día.
 
-Cada gran vida que admiras empezó igual: como una creencia que alguien se negó a soltar. Anima toma esa creencia y la convierte en algo que de verdad haces cada día, en cerca de un minuto.
+■ Tu sueño marca el paso de hoy
+Escribe el sueño que persigues. Anima lo divide en las acciones de hoy, tan pequeñas que de verdad las harás, y las marcas con un solo toque.
 
-■ Te conviertes en lo que crees
-La mente se mueve hacia aquello que le repites. Así que dile algo digno de llegar a ser. Escribe en quién te estás convirtiendo y, cada mañana, tu yo del futuro te responde: una línea, escrita para el futuro que describiste.
+■ Tu futuro se convierte en lo que crees
+La mente se mueve hacia aquello que le repites. Escribe en quién te estás convirtiendo, vuelve a escribir esa afirmación cada mañana y mira crecer tu racha. Las pequeñas repeticiones se convierten en identidad.
 
-■ Comprueba tú mismo el poder de las afirmaciones
-No tienes que creer en la palabra de nadie. Escribe una afirmación al día durante dos semanas y nota lo distinto que empiezas el día. Ese es todo el experimento, y tú eres la única prueba que necesitas.
+■ Una frase de tu yo del futuro, cada mañana
+La tarjeta de cada día se basa en tu sueño y en tus acciones de hoy, con palabras de mentores reales, de Séneca a voces actuales. Nunca una cita inventada.
 
-■ Tú también puedes ser grande
-La grandeza no es algo con lo que se nace. La construyen quienes siguieron creyendo en los días corrientes: esos sin motivación y sin nadie mirando. Anima está hecha justo para esos días.
+■ Cierra el día con tres logros
+Cada noche, anota lo que salió bien. Contrarresta el sesgo negativo y te deja ver cómo tu crecimiento se acumula día a día.
 
 ■ Empezar lo es todo
-La mayoría de los sueños no mueren por falta de talento. Mueren porque el primer paso nunca ocurre. Haz de hoy ese primer paso, y hazlo lo bastante pequeño como para darlo de verdad.
+La mayoría de los sueños no mueren por falta de talento. Mueren porque el primer paso nunca ocurre. Haz de hoy ese primer paso.
 
 ■ Qué incluye
-· Afirmaciones y motivación diarias — una línea a la medida del futuro que construyes
-· Personalizada para ti — según el yo del futuro que describes y tus metas de hoy
-· Mentores reales, palabras reales — de Séneca a voces actuales, nunca una cita inventada
-· Escritura de intención diaria — traza una afirmación breve y fija tu mentalidad del día
-· Diario de logros — anota lo que salió bien hoy y date el crédito
-· Calma por diseño — sin anuncios, sin rastreo, sin spam de notificaciones
+· Acciones de hoy — tu sueño, dividido en pasos diarios de un toque
+· Afirmaciones diarias — reescribe la frase de tu yo del futuro y suma una racha
+· Motivación personalizada — una frase diaria según tu sueño y tus metas de hoy
+· Coach con IA — pregunta por tus metas y recibe respuestas basadas en tu sueño
+· Mentores reales, palabras reales — citas seleccionadas, nunca inventadas
+· Diario de tres logros — date el crédito cada noche
+· Widgets de pantalla de inicio y bloqueo — la frase y la lista de hoy de un vistazo
+· Recordatorios suaves — mañana y noche, y en silencio cuando ya cumpliste
 
-■ Por qué Anima es diferente
-· Cero anuncios, cero rastreo — nunca recopilamos tu identificador de publicidad
-· Sin citas falsas — solo palabras curadas de personas reales que de verdad las dijeron
-· Pago único, tuya de por vida — sin suscripciones, nunca
+■ Calma por diseño
+· Sin anuncios ni rastreo — nunca recopilamos tu identificador de publicidad
+· 14 días de prueba gratis — pruébalo todo antes de decidir
+· Cuatro idiomas — English, 한국어, Español, 中文
 
 Tu sueño no necesita un plan perfecto. Necesita un primer paso, dado hoy.
 
@@ -197,41 +206,44 @@ Dalo con Anima.`,
   },
   "zh-Hans": {
     promotionalText:
-      "你的未来，取决于你相信什么。来自未来自己的每日肯定语，让微小的重复终将成真。",
+      "写下你的梦想，Anima 会把它变成今天的一步，每天清晨再送上一句来自未来自己的话，助你迈出这一步。14 天免费，无广告。",
     keywords:
       "励志,正能量,每日金句,目标,习惯,小组件,自我提升,梦想,名言,成功,坚持,语录,心态,自律,打卡",
     whatsNew:
       "无需登录即可开始：先用起来，想保留记录时再关联账号。引导页新增可一键填入的梦想示例；连续打卡可以生成卡片分享。修复了晨间肯定语通知第二天消失的问题，并新增应用内简短反馈卡片。另有若干小改进。",
-    description: `如果有一款 App 能让你的梦想成真，会怎样？
+    description: `写下你的梦想，收到今天的一步。
 
-不是靠魔法，而是靠最古老的一条法则：你相信什么，就会成为什么。
+Anima 把你追逐的梦想变成今天的一小步，每天清晨再送上一句来自未来自己的话，帮你迈出这一步。不需要复杂的计划表，每天大约一分钟。
 
-你所敬佩的每一段伟大人生，都始于同样的起点——一个有人始终不肯放下的信念。Anima 把那份信念，变成你每天真正会做的事，只需约一分钟。
+■ 梦想决定今天的一步
+写下你想实现的梦想，Anima 会把它拆成今天的行动，小到你真的会去做，完成后轻点一下即可打卡。
 
 ■ 你相信什么，就会成为什么
-心，会朝着你不断对它说的话前进。所以，告诉它值得成为的样子。写下你正在成为的那个人，每天清晨，未来的你都会回应你——一句为你描述的未来而写的话。
+心，会朝着你不断对它说的话前进。写下你正在成为的那个人，每天清晨照着抄写这句肯定语，看着连续天数不断增长。微小的重复，终将成为你的身份。
 
-■ 亲自见证肯定语的力量
-你不必听信任何人。每天写一句肯定语，坚持两周，感受自己迎接每一天的状态有多不同。这就是全部的实验，而你自己就是唯一需要的证据。
+■ 每天清晨，来自未来自己的一句话
+每天的卡片依据你的梦想和今天的行动生成，并附上真实导师的话语——从塞内卡到当代的声音，绝无杜撰的名言。
 
-■ 你也可以了不起
-了不起不是与生俱来的，而是由那些在平凡日子里——没有动力、也无人注视时——依然坚持相信的人一点点建成的。Anima 正是为那样的日子而生。
+■ 用三件好事结束一天
+每天晚上，记下今天做得好的事。它能对抗负面偏差，让你看见成长一天天累积。
 
 ■ 开始，就是一切
-大多数梦想不是因为缺乏才华而消亡，而是因为第一步始终没有迈出。所以，把今天当作第一步，并让它小到你真的会去做。
+大多数梦想不是因为缺乏才华而消亡，而是因为第一步始终没有迈出。把今天当作第一步。
 
 ■ 内含什么
-· 每日肯定语与激励——为你正在建构的未来量身写就的一句话
-· 为你量身定制——依据你描述的未来自己与今天的目标
-· 真实的导师，真实的话语——从塞内卡到当代的声音，绝无杜撰的名言
-· 每日意图书写——描摹一句简短的肯定语，定下一天的心态
-· 成就日记——记下今天做得好的事，给自己应得的肯定
-· 以宁静为设计——无广告、无追踪、无通知轰炸
+· 今日行动——把梦想拆成一键打卡的每日步骤
+· 每日肯定语——抄写未来自己的那句话，累积连续天数
+· 个性化激励——依据梦想与今日目标的每日一句
+· AI 教练——问起你的目标，获得基于你梦想的回答
+· 真实导师，真实话语——精选名言，绝不杜撰
+· 三件好事日记——每晚给自己应得的肯定
+· 主屏与锁屏小组件——今日一句与清单一目了然
+· 温和提醒——早晚各一次，已完成就保持安静
 
-■ Anima 为何与众不同
-· 零广告、零追踪——我们从不收集你的广告标识符
-· 没有假名言——只有真实人物确实说过、经过甄选的话语
-· 一次购买，终身拥有——永不订阅
+■ 以宁静为设计
+· 无广告、无追踪——我们从不收集你的广告标识符
+· 14 天免费试用——先体验全部功能再决定
+· 四种语言——English、한국어、Español、中文
 
 你的梦想不需要完美的计划，只需要今天迈出的第一步。
 

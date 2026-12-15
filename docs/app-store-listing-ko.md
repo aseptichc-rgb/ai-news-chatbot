@@ -1,5 +1,9 @@
 # Anima — App Store Connect 한국어 메타데이터 초안
 
+> ⚠️ **오래된 초안 (2026-12-15 확인).** 아래 이름·부제·설명·결제 안내 문구는 지금 App Store 에 쓰는 문구가 아니다.
+> 실제 문구 원본은 [scripts/ios-update-metadata.mjs](../scripts/ios-update-metadata.mjs) 의 `COPY`,
+> 공통 정보는 [app-store-metadata.md](app-store-metadata.md). 이 문서는 App Privacy 답변·심사 정보·체크리스트 참고용으로만 남긴다.
+
 > Apple 가이드라인 권장 글자수: 이름 30자, 부제 30자, 프로모션 텍스트 170자,
 > 설명 4,000자 이내, 키워드 100자(쉼표 포함).
 

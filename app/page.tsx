@@ -166,8 +166,8 @@ export default function LandingPage() {
         {/* 가치 포인트 */}
         <section className="mt-20 grid gap-6 sm:grid-cols-3 sm:gap-5">
           <ValueCard
-            title="네 꿈이 오늘을 정한다"
-            body="네가 적은 꿈에서 오늘 할 한 걸음이 나오고, 매일의 인용도 그 걸음에 맞춰 골라집니다."
+            title="당신의 꿈이 오늘을 정합니다"
+            body="당신이 적은 꿈에서 오늘 할 한 걸음이 나오고, 매일의 한 마디도 그 걸음에 맞춰 골라집니다."
           />
           <ValueCard
             title="실존 멘토의 한 줄"

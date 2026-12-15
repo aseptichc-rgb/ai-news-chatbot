@@ -1,5 +1,9 @@
 # Anima — App Store Connect Metadata (English)
 
+> ⚠️ **Outdated draft (checked 2026-12-15).** The name, subtitle, description and pricing copy below are not what
+> App Store uses. The live copy source is `COPY` in [scripts/ios-update-metadata.mjs](../scripts/ios-update-metadata.mjs);
+> shared fields are in [app-store-metadata.md](app-store-metadata.md). Keep this file only for App Privacy, review info and the checklist.
+
 ## App Name (≤ 30 chars)
 ```
 Anima — Future You, Every Day
