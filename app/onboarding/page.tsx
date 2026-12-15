@@ -23,6 +23,10 @@ import { GOAL_TEXT_MAX, SUCCESS_AFFIRMATION_MAX_LEN } from "@/lib/constants/goal
 import { authedFetch } from "@/lib/authedFetch";
 import { isPaymentRequired } from "@/lib/paymentRequired";
 import BootSplash from "@/components/ui/BootSplash";
+import NoticeDialog from "@/components/ui/NoticeDialog";
+import { useProPurchase } from "@/lib/useProPurchase";
+import { PURCHASES_ENABLED } from "@/lib/constants/billing";
+import { shouldShowOnboardingOffer } from "@/lib/onboardingOffer";
 import { useLanguage, LOCALE_META, SUPPORTED_LOCALES, type Locale, type DictKey } from "@/lib/i18n";
 import type { DailyMotivation, FutureSelfAnswers } from "@/types";
 import { track } from "@/lib/track";
@@ -65,9 +69,22 @@ const DREAM_EXAMPLE_KEYS: ReadonlyArray<DictKey> = [
  *  다짐 추가는 설정에서 원하는 사람만 채운다.
  * ────────────────────────────────────────────────────────────────── */
 
-/** 0 = 언어, 1 = 미래 서술, 2 = 선언 + 목표, 3 = 미리보기. */
+/** 0 = 언어, 1 = 미래 서술, 2 = 선언 + 목표, 3 = 미리보기. (goNext 로 오가는 본 단계 수) */
 const TOTAL_STEPS = 4;
-type Step = 0 | 1 | 2 | 3;
+/**
+ * 4 = 평생권 제안 — 본 단계가 아니다. 미리보기의 "시작하기"가 온보딩 완료를 저장한 뒤, 결제 가능한
+ * 앱 사용자에게만(lib/onboardingOffer) 한 번 보여준다. goNext/goBack 으로는 오가지 않는다.
+ */
+const OFFER_STEP = 4;
+type Step = 0 | 1 | 2 | 3 | typeof OFFER_STEP;
+
+/** 제안 화면의 Pro 혜택 목록 — lib/constants/quota.ts 티어 정책표의 Pro 전용 항목과 맞춘다. */
+const OFFER_PRO_KEYS: ReadonlyArray<DictKey> = [
+  "onboarding.offer.pro1",
+  "onboarding.offer.pro2",
+  "onboarding.offer.pro3",
+  "onboarding.offer.pro4",
+];
 
 /** 성공 선언 예시 — 경제적 자유 · 건강 · 기여 세 축을 덮어 탭 한 번으로 채울 수 있게. */
 const DECLARATION_EXAMPLE_KEYS: ReadonlyArray<DictKey> = [
@@ -190,16 +207,25 @@ export default function OnboardingPage() {
   const [portrait, setPortrait] = useState<PortraitPreview | null>(null);
   const [portraitError, setPortraitError] = useState<string | null>(null);
 
+  const pro = useProPurchase();
+
   useEffect(() => {
     if (authLoading) return;
     if (!firebaseUser) {
       router.replace("/login");
       return;
     }
-    if (user?.onboardedAt) {
+    // 제안 화면은 온보딩 완료(onboardedAt) 이후에 뜬다 — 결제 중 권한 갱신 등으로 프로필이
+    // 새로 읽혀도 화면을 빼앗지 않는다. 홈 이동은 제안 화면의 버튼이 직접 한다.
+    if (user?.onboardedAt && step !== OFFER_STEP) {
       router.replace("/home");
     }
-  }, [authLoading, firebaseUser, user?.onboardedAt, router]);
+  }, [authLoading, firebaseUser, user?.onboardedAt, router, step]);
+
+  // 제안 노출 — 새 이벤트 이름 없이 기존 paywall_viewed 에 출처만 단다(설계 §7).
+  useEffect(() => {
+    if (step === OFFER_STEP) track("paywall_viewed", { source: "onboarding" });
+  }, [step]);
 
   /**
    * Step 2 진입 시 꿈 문장 → 선언·목표 후보를 받아온다.
@@ -406,6 +432,12 @@ export default function OnboardingPage() {
     }
   };
 
+  /** 프로필을 새로 읽고 홈으로 — 미리보기·제안 화면의 마지막 이동이 공유한다. */
+  const goHome = async () => {
+    await refreshUser().catch(() => {});
+    router.replace("/home");
+  };
+
   const finish = async () => {
     if (!firebaseUser) return;
     setSaving(true);
@@ -413,12 +445,40 @@ export default function OnboardingPage() {
       await markOnboarded(firebaseUser.uid);
       // 첫 방문 utm 을 함께 실어 "어느 캠페인이 온보딩 완료까지 이어졌는가" 를 남긴다(lib/utm).
       track("onboarding_completed", { skipped: false, ...readUtm() });
-      await refreshUser().catch(() => {});
-      router.replace("/home");
+      // 완료를 먼저 저장했으므로 제안 화면에서 앱을 꺼도 온보딩으로 돌아오지 않는다.
+      const offer = shouldShowOnboardingOffer({
+        purchasesEnabled: PURCHASES_ENABLED,
+        purchaseEnv: pro.available,
+        paidPro: pro.proActive,
+        skipped: false,
+      });
+      if (offer) {
+        setSaving(false);
+        setStep(OFFER_STEP);
+        return;
+      }
+      await goHome();
     } catch (err) {
       console.error("[onboarding] finish 실패:", err);
       setSaving(false);
     }
+  };
+
+  /** 제안 화면을 떠나 홈으로 — "무료 체험으로 시작" 또는 구매·복원 성공 안내를 닫았을 때. */
+  const leaveOffer = async () => {
+    setSaving(true);
+    try {
+      await goHome();
+    } catch (err) {
+      console.error("[onboarding] 홈 이동 실패:", err);
+      setSaving(false);
+    }
+  };
+
+  /** 결과 안내를 닫는다. 권한이 생겼으면(구매·복원 성공) 그대로 홈으로 보낸다. */
+  const closeOfferNotice = () => {
+    pro.clearNotice();
+    if (step === OFFER_STEP && pro.proActive) void leaveOffer();
   };
 
   const handleSkip = async () => {
@@ -864,6 +924,47 @@ export default function OnboardingPage() {
             </div>
           )}
 
+          {step === OFFER_STEP && (
+            <div>
+              {/* 첫 줄이 "이미 체험 중이고, 안 사도 잃는 것이 없다"를 말한다 — 결제 없이는 앱을
+                  못 쓰는 것처럼 보이면 실패다(설계 "실패 조건"). */}
+              <h1 className="text-[28px] font-semibold leading-[1.14] tracking-[-0.003em] text-[#1E1B4B] sm:text-[32px]">
+                {t("onboarding.offer.title")}
+              </h1>
+              <p className="mt-2 text-[15px] leading-[1.47] tracking-[-0.022em] text-black/60">
+                {t("onboarding.offer.body")}
+              </p>
+
+              <div className="mt-8 rounded-[24px] bg-white p-6 shadow-[0_24px_60px_-32px_rgba(30,27,75,0.35)]">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#1E1B4B]/60">
+                  {t("onboarding.offer.proHeader")}
+                </p>
+                <ul className="mt-4 space-y-2.5">
+                  {OFFER_PRO_KEYS.map((key) => (
+                    <li
+                      key={key}
+                      className="flex items-start gap-2.5 text-[15px] leading-[1.5] tracking-[-0.01em] text-[#1E1B4B]"
+                    >
+                      <span aria-hidden className="mt-[2px] text-[#1E1B4B]/45">·</span>
+                      {t(key)}
+                    </li>
+                  ))}
+                </ul>
+                <p className="mt-5 border-t border-black/[0.06] pt-4 text-[13px] font-medium tracking-[-0.01em] text-black/60">
+                  {pro.price
+                    ? t("onboarding.offer.priceLine", { price: pro.price })
+                    : t("onboarding.offer.priceLineNoPrice")}
+                </p>
+              </div>
+
+              {pro.needsAccount && (
+                <p className="mt-4 text-[12px] leading-[1.5] tracking-[-0.01em] text-black/55">
+                  {t("onboarding.offer.linkAccountHint")}
+                </p>
+              )}
+            </div>
+          )}
+
           {error && (
             <p className="mt-5 text-center text-[13px] tracking-[-0.01em] text-[var(--soul)]">
               {error}
@@ -873,11 +974,50 @@ export default function OnboardingPage() {
       </div>
 
       <div className="anima-onboarding__footer sticky bottom-0 border-t border-black/[0.06] bg-white/80 backdrop-blur">
+        {step === OFFER_STEP ? (
+          /* 두 버튼은 같은 크기 — "무료 체험으로 시작"이 구매만큼 분명해야 한다. */
+          <div className="mx-auto flex max-w-2xl flex-col gap-2.5 px-5 pb-[calc(env(safe-area-inset-bottom)+16px)] pt-4 sm:px-6">
+            <button
+              type="button"
+              onClick={() =>
+                pro.needsAccount ? router.push("/signup") : void pro.purchase("onboarding")
+              }
+              disabled={saving || pro.purchasing || pro.restoring}
+              className="w-full rounded-pill bg-[#1E1B4B] px-6 py-3.5 text-[15px] font-semibold tracking-[-0.01em] text-white transition-colors hover:bg-[#2A2766] disabled:opacity-50"
+            >
+              {pro.purchasing
+                ? t("settings.pro.processing")
+                : pro.needsAccount
+                  ? t("onboarding.offer.linkAccount")
+                  : pro.price
+                    ? `${t("settings.pro.buy")} · ${pro.price}`
+                    : t("settings.pro.buy")}
+            </button>
+            <button
+              type="button"
+              onClick={() => void leaveOffer()}
+              disabled={saving || pro.purchasing}
+              className="w-full rounded-pill border border-[#1E1B4B]/25 bg-white px-6 py-3.5 text-[15px] font-semibold tracking-[-0.01em] text-[#1E1B4B] transition-colors hover:border-[#1E1B4B] disabled:opacity-50"
+            >
+              {t("onboarding.offer.continueTrial")}
+            </button>
+            {!pro.needsAccount && (
+              <button
+                type="button"
+                onClick={() => void pro.restore()}
+                disabled={saving || pro.purchasing || pro.restoring}
+                className="mx-auto px-3 py-1.5 text-[12px] font-medium tracking-[-0.01em] text-black/50 hover:text-black/70 disabled:opacity-50"
+              >
+                {pro.restoring ? t("settings.pro.restoring") : t("billing.paywall.restore")}
+              </button>
+            )}
+          </div>
+        ) : (
         <div className="mx-auto flex max-w-2xl items-center justify-between gap-3 px-5 py-4 sm:px-6">
           <button
             type="button"
             onClick={goBack}
-            disabled={step === 0 || saving || step === 3}
+            disabled={step === 0 || saving || step >= 3}
             className="rounded-pill px-4 py-2.5 text-[14px] font-medium tracking-[-0.01em] text-black/70 transition-colors hover:bg-black/[0.04] disabled:opacity-30"
           >
             {t("common.prev")}
@@ -913,7 +1053,16 @@ export default function OnboardingPage() {
             </button>
           )}
         </div>
+        )}
       </div>
+
+      <NoticeDialog
+        open={pro.notice !== null}
+        title={pro.notice?.title ?? ""}
+        description={pro.notice?.description}
+        tone={pro.notice?.tone}
+        onClose={closeOfferNotice}
+      />
     </div>
   );
 }

@@ -2,13 +2,12 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { useAuth, fetchNativeBridgeToken } from "@/lib/auth-context";
+import { useAuth } from "@/lib/auth-context";
 import {
   updateNotificationPrefs,
   updateQuotePreference,
   updateUserLanguage,
 } from "@/lib/firebase";
-import { useClientValue } from "@/lib/useClientValue";
 import { backOrReplace } from "@/lib/navigation";
 import {
   DEFAULT_NOTIFICATION_PREFS,
@@ -22,28 +21,9 @@ import { isIosNotificationAvailable, syncIosNotifications } from "@/lib/notifica
 import { fetchNotificationContent } from "@/lib/notificationSync";
 import type { NotificationPrefs } from "@/types";
 import { authedFetch } from "@/lib/authedFetch";
-import {
-  isIosPurchaseAvailable,
-  getIosProPrice,
-  purchaseIosPro,
-  restoreIosPro,
-  initIosPurchaseListener,
-} from "@/lib/iosPurchase";
-import {
-  isAndroidPurchaseAvailable,
-  getAndroidProPrice,
-  purchaseAndroidPro,
-  restoreAndroidPro,
-} from "@/lib/androidPurchase";
-import { readEntitlement } from "@/lib/entitlement";
-import { detectPurchaseEnv } from "@/lib/purchaseEnv";
-import { detectEventPlatform, track } from "@/lib/track";
-import {
-  isAndroidApp,
-  notifyAndroidPurchase,
-  notifyAndroidRestore,
-  notifyAndroidWidgetRefresh,
-} from "@/lib/widgetBridge";
+import { useProPurchase } from "@/lib/useProPurchase";
+import { PURCHASES_ENABLED } from "@/lib/constants/billing";
+import { notifyAndroidWidgetRefresh } from "@/lib/widgetBridge";
 import { refreshIosWidget } from "@/lib/iosWidget";
 import { getAllKnownAuthorsGrouped } from "@/lib/famousQuoteCatalog";
 import NoticeDialog from "@/components/ui/NoticeDialog";
@@ -63,89 +43,6 @@ import { useLanguage, LOCALE_META, SUPPORTED_LOCALES, type Locale } from "@/lib/
  * 카드(좋아하는 인물·언어)·알림·Pro·계정·약관만 남는다. 옛 `/settings?sheet=` 딥링크는
  * next.config redirects 가 `/dream?sheet=` 로 보낸다.
  * ───────────────────────────────────────────────────────────────── */
-
-/** 결제 대기 폴링 시작 간격(ms). 이후 백오프로 늘어난다. */
-const ENTITLEMENT_POLL_INTERVAL_MS = 2_000;
-/** 폴링 백오프 상한(ms) — getIdTokenResult(true) 강제 갱신 호출 빈도를 낮춰 토큰 스로틀을 피한다. */
-const ENTITLEMENT_POLL_MAX_INTERVAL_MS = 5_000;
-/** 결제 시트에서 복귀(visible)한 뒤, 권한 없음을 미완료로 판정하기까지의 유예 폴링 횟수. */
-const ENTITLEMENT_RETURN_GRACE_POLLS = 3;
-/** 페이지가 계속 보이는(hidden 전이 없던) 상태에서의 대기 상한 — 네이티브가 결제 시트도 못 띄우고 즉시 종료한 실패를 빠르게 감지. */
-const ENTITLEMENT_VISIBLE_TIMEOUT_MS = 45_000;
-/** 결제 시트가 오래 떠 있어도 무한 대기는 막는 절대 상한 — 진행 중 결제를 끊지 않도록 넉넉히. */
-const ENTITLEMENT_HARD_CEILING_MS = 5 * 60_000;
-
-/**
- * 네이티브 결제 브릿지(anima://purchase)는 서버가 해당 uid 에 paid claim 을 박는 것으로 완료된다.
- * 웹은 같은 uid 이므로 getIdToken(true) 강제 갱신으로 새 claim 을 감지한다(별도 토큰 전달 불필요).
- *
- * 복귀 감지는 폴링 샘플링 대신 visibilitychange 이벤트로 한다 — 반투명 결제 액티비티/짧은 브릿지가
- * 폴링 간격 사이에 hidden→visible 로 스쳐 지나가도 이벤트는 그 전이를 놓치지 않는다.
- *
- * 종료 규칙:
- *   · paid claim 감지 → true.
- *   · 결제 시트를 봤다가(hidden) 돌아온(visible) 뒤 유예 폴링 안에도 권한이 없으면 → false(취소/실패).
- *   · 한 번도 hidden 이 안 됐고 보이는 채로 상한 초과 → false(네이티브 즉시 종료 = 미로그인/상품조회 실패 등).
- *   · 결제 시트가 떠 있는(hidden) 동안은 상한을 적용하지 않아 진행 중 결제를 끊지 않는다(절대 상한만 방어).
- *
- * @returns true=권한 부여 확인. false=미완료(취소·실패·타임아웃) — 호출부가 안내 다이얼로그를 띄운다.
- */
-async function waitForNativeEntitlement(
-  user: { getIdTokenResult: (force?: boolean) => Promise<{ claims: Record<string, unknown> }> },
-  { maxMs = ENTITLEMENT_VISIBLE_TIMEOUT_MS, intervalMs = ENTITLEMENT_POLL_INTERVAL_MS, signal }: {
-    maxMs?: number;
-    intervalMs?: number;
-    /** 컴포넌트 언마운트 시 폴링을 즉시 중단하기 위한 신호(백그라운드 폴링·토큰 스로틀 방지). */
-    signal?: AbortSignal;
-  } = {},
-): Promise<boolean> {
-  const hasDocument = typeof document !== "undefined";
-  let sawHidden = false;
-  let visible = hasDocument ? document.visibilityState !== "hidden" : true;
-  const onVisibility = () => {
-    if (document.visibilityState === "hidden") {
-      sawHidden = true;
-      visible = false;
-    } else {
-      visible = true;
-    }
-  };
-  if (hasDocument) document.addEventListener("visibilitychange", onVisibility);
-
-  try {
-    const start = Date.now();
-    let pollsAfterReturn = 0;
-    let currentInterval = intervalMs;
-    for (;;) {
-      if (signal?.aborted) return false; // 언마운트/중단 — 더 이상 폴링하지 않는다.
-      try {
-        const tr = await user.getIdTokenResult(true);
-        const ent = readEntitlement(tr.claims);
-        if (ent.kind === "lifetime" || ent.kind === "subscription") return true;
-      } catch {
-        // 토큰 갱신 일시 실패 — 다음 폴링에서 재시도.
-      }
-
-      const elapsed = Date.now() - start;
-      if (elapsed >= ENTITLEMENT_HARD_CEILING_MS) return false;
-      if (visible) {
-        if (sawHidden) {
-          // 결제 시트/브릿지에서 돌아왔다 — 유예 폴링 안에도 권한이 없으면 미완료로 종료.
-          pollsAfterReturn += 1;
-          if (pollsAfterReturn >= ENTITLEMENT_RETURN_GRACE_POLLS) return false;
-        } else if (elapsed >= maxMs) {
-          // 결제 시트가 한 번도 안 떴다 = 네이티브가 즉시 종료(미로그인/상품조회 실패 등).
-          return false;
-        }
-      }
-      await new Promise((resolve) => setTimeout(resolve, currentInterval));
-      // 백오프 — 강제 토큰 갱신 호출을 점점 뜸하게 해 스로틀(auth/quota-exceeded) 위험을 낮춘다.
-      currentInterval = Math.min(Math.round(currentInterval * 1.5), ENTITLEMENT_POLL_MAX_INTERVAL_MS);
-    }
-  } finally {
-    if (hasDocument) document.removeEventListener("visibilitychange", onVisibility);
-  }
-}
 
 /* ───── SF-Symbol-style glyphs in white on colored squares ───── */
 const G = {
@@ -390,76 +287,16 @@ export default function SettingsPage() {
   const [deleteConfirmText, setDeleteConfirmText] = useState("");
   const [deleting, setDeleting] = useState(false);
 
-  // Anima Pro(iOS 인앱결제) — 네이티브 플러그인이 있는 iOS 빌드에서만 노출.
-  const [proActive, setProActive] = useState(false);
-  const [proPrice, setProPrice] = useState<string | null>(null);
-  const [purchasing, setPurchasing] = useState(false);
-  const [restoring, setRestoring] = useState(false);
-  // 안드로이드 결제 브릿지에 실어 보낼 네이티브 로그인용 세션 토큰을 미리 받아 둔다.
-  // 클릭 시점에 fetch 를 await 하면 그 사이 user-activation 이 만료돼 결제 intent 가
-  // Chrome 게이트에 걸릴 수 있으므로, 미리 받아 두고 제스처 안에서 동기 발화한다.
-  const bridgeTokenRef = useRef<string | null>(null);
-  // 결제/복원 대기 폴링 취소용 — 언마운트 또는 다른 결제 액션 시작 시 이전 폴링을 끊는다.
-  const pollAbortRef = useRef<AbortController | null>(null);
+  // Anima Pro — 구매·복원·가격·권한 조회는 온보딩 제안 화면과 공용 훅을 쓴다(lib/useProPurchase).
+  const pro = useProPurchase();
+  const showPro = pro.available;
   // 홈 트라이얼 배너의 "업그레이드"(?pro=1) 딥링크가 도착하면 이 섹션으로 스크롤한다.
   const proSectionRef = useRef<HTMLDivElement | null>(null);
-  // 결제/복원 결과 안내 — window.alert(TWA 에서 origin 헤더가 붙어 앱답지 않음) 대신 인앱 다이얼로그.
-  const [proNotice, setProNotice] = useState<{
-    title: string;
-    description?: string;
-    tone?: "success" | "error";
-  } | null>(null);
 
   useEffect(() => {
     if (authLoading) return;
     if (!firebaseUser) router.replace("/login");
   }, [authLoading, firebaseUser, router]);
-
-  // 언마운트 시 진행 중이던 결제/복원 폴링을 중단한다(백그라운드 폴링·토큰 스로틀 방지).
-  useEffect(() => {
-    return () => pollAbortRef.current?.abort();
-  }, []);
-
-  // iOS(StoreKit) / Android(네이티브 브릿지) 결제 가용 시: 섹션 노출 + 가격/권한 로드.
-  //  · 안드로이드는 TWA 웹 Digital Goods 위임이 Android 13+ 에서 깨지므로(clientAppUnavailable)
-  //    네이티브 브릿지 결제를 쓴다. 따라서 "앱 안(isAndroidApp)" 이기만 하면 섹션을 노출한다.
-  //  · 섹션 노출 여부는 클라이언트 환경에서 파생한다(서버 렌더는 항상 숨김).
-  const showPro = useClientValue(detectPurchaseEnv, false);
-
-  useEffect(() => {
-    if (!showPro) return;
-    const iosOk = isIosPurchaseAvailable();
-    const digitalGoodsOk = isAndroidPurchaseAvailable();
-    const androidApp = isAndroidApp();
-    if (iosOk) initIosPurchaseListener();
-    let cancelled = false;
-    void (async () => {
-      // 가격: iOS=StoreKit, Android=Digital Goods 조회가 되면 표기(안 되면 Play 결제 시트가 가격을 보여줌).
-      const price = iosOk
-        ? await getIosProPrice()
-        : digitalGoodsOk
-          ? await getAndroidProPrice()
-          : null;
-      if (!cancelled && price) setProPrice(price);
-      if (!firebaseUser) return;
-      try {
-        const tokenResult = await firebaseUser.getIdTokenResult();
-        const ent = readEntitlement(tokenResult.claims as Record<string, unknown>);
-        if (!cancelled) setProActive(ent.kind === "lifetime" || ent.kind === "subscription");
-      } catch {
-        // 권한 조회 실패 — 구매 버튼은 그대로 노출(복원/구매로 봉합 가능).
-      }
-      // 안드로이드 네이티브 결제 브릿지용 세션 토큰을 미리 받아 둔다(클릭 시 동기 발화 대비).
-      // 실패해도 무해 — 구매 시 캐시가 없으면 그때 한 번 더 시도한다.
-      if (androidApp && !iosOk) {
-        const token = await fetchNativeBridgeToken(firebaseUser);
-        if (!cancelled && token) bridgeTokenRef.current = token;
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [showPro, firebaseUser]);
 
   /* 프로필(user) → 편집 초안 하이드레이션 — 렌더 중 상태 조정 패턴. */
   const [hydratedUser, setHydratedUser] = useState<typeof user>(null);
@@ -594,130 +431,6 @@ export default function SettingsPage() {
     }
   };
 
-  const newMembershipPurchasesEnabled = false;
-  const handlePurchasePro = async () => {
-    if (!newMembershipPurchasesEnabled) return;
-    if (purchasing || restoring) return; // 이중 실행/상호 충돌 방지.
-    // 결제 시도 — 완료(purchase_completed)는 서버 검증 라우트가 남기므로 여기선 "눌렀다" 만.
-    track("purchase_started", { platform: detectEventPlatform() });
-    pollAbortRef.current?.abort();
-    const controller = new AbortController();
-    pollAbortRef.current = controller;
-    setPurchasing(true);
-    try {
-      // 안드로이드 앱(TWA): 웹 Digital Goods 위임이 Android 13+ 에서 깨지므로 네이티브 결제 브릿지로.
-      //  브릿지가 결제→서버검증→paid claim 부여까지 하면, 같은 uid 인 웹은 토큰 강제갱신으로 감지한다.
-      if (isAndroidApp() && !isIosPurchaseAvailable()) {
-        // 네이티브 FirebaseAuth 가 아직 미로그인이면(auth 브릿지 미도달) 결제 시트를 못 띄우고
-        // 조용히 종료되던 회귀가 있었다. 웹 세션 토큰을 함께 넘겨 결제 직전 같은 uid 로 로그인시킨다.
-        // 미리 받아 둔 토큰(bridgeTokenRef)이 있으면 await 없이 동기 발화 — user-activation 게이트를
-        // 확실히 통과한다. 캐시가 없을 때만(프리페치 실패/지연) 여기서 한 번 더 받아온다.
-        const bridgeToken =
-          bridgeTokenRef.current ?? (await fetchNativeBridgeToken(firebaseUser));
-        notifyAndroidPurchase(bridgeToken ?? undefined);
-        const ok = firebaseUser
-          ? await waitForNativeEntitlement(firebaseUser, { signal: controller.signal })
-          : false;
-        if (ok) {
-          setProActive(true);
-          setProNotice({
-            title: t("settings.pro.purchaseDone.title"),
-            description: t("settings.pro.purchaseDone.desc"),
-            tone: "success",
-          });
-        } else {
-          // 미완료(취소/실패/타임아웃) — "처리 중"에 갇힌 채 방치하지 않고 다음 행동을 안내한다.
-          // 실제로 결제됐다면 '구매 복원' 또는 다음 진입 시 권한이 자동 반영된다.
-          setProNotice({
-            title: t("settings.pro.purchaseIncomplete.title"),
-            description: t("settings.pro.purchaseIncomplete.desc"),
-            tone: "error",
-          });
-        }
-        return;
-      }
-
-      const outcome = isIosPurchaseAvailable()
-        ? await purchaseIosPro()
-        : await purchaseAndroidPro();
-      if (outcome.status === "success") {
-        setProActive(true);
-        setProNotice({
-          title: t("settings.pro.purchaseDone.title"),
-          description: t("settings.pro.purchaseDone.desc"),
-          tone: "success",
-        });
-      } else if (outcome.status === "pending") {
-        setProNotice({
-          title: t("settings.pro.pending.title"),
-          description: t("settings.pro.pending.desc"),
-          tone: "success",
-        });
-      } else if (outcome.status === "error") {
-        setProNotice({
-          title: t("settings.pro.purchaseFailed.title"),
-          description: outcome.message || t("settings.pro.purchaseFailed.desc"),
-          tone: "error",
-        });
-      }
-      // cancelled 는 사용자의 정상 취소 — 안내 없이 조용히 종료.
-    } finally {
-      setPurchasing(false);
-    }
-  };
-
-  const handleRestorePro = async () => {
-    if (purchasing || restoring) return; // 이중 실행/상호 충돌 방지.
-    pollAbortRef.current?.abort();
-    const controller = new AbortController();
-    pollAbortRef.current = controller;
-    setRestoring(true);
-    try {
-      // 안드로이드 앱(TWA): 네이티브 브릿지로 보유 영수증 재검증(결제 시트 없이).
-      if (isAndroidApp() && !isIosPurchaseAvailable()) {
-        notifyAndroidRestore();
-        const ok = firebaseUser
-          ? await waitForNativeEntitlement(firebaseUser, { maxMs: 30_000, signal: controller.signal })
-          : false;
-        if (ok) {
-          setProActive(true);
-          setProNotice({
-            title: t("settings.pro.restoreDone.title"),
-            description: t("settings.pro.restoreDone.desc"),
-            tone: "success",
-          });
-        } else {
-          setProNotice({
-            title: t("settings.pro.restoreNone.title"),
-            description: t("settings.pro.restoreNone.desc"),
-            tone: "error",
-          });
-        }
-        return;
-      }
-
-      const outcome = isIosPurchaseAvailable()
-        ? await restoreIosPro()
-        : await restoreAndroidPro();
-      if (outcome.status === "success") {
-        setProActive(true);
-        setProNotice({
-          title: t("settings.pro.restoreDone.title"),
-          description: t("settings.pro.restoreDone.desc"),
-          tone: "success",
-        });
-      } else if (outcome.status === "error") {
-        setProNotice({
-          title: t("settings.pro.restoreNone.title"),
-          description: outcome.message || t("settings.pro.restoreNone.desc"),
-          tone: "error",
-        });
-      }
-    } finally {
-      setRestoring(false);
-    }
-  };
-
   const handleSignOut = async () => {
     // 게스트는 로그아웃이 곧 데이터 상실이다(익명 계정엔 다시 들어올 수단이 없다) — 한 번 묻는다.
     if (isGuest && !window.confirm(t("settings.account.guestSignOutConfirm"))) return;
@@ -840,7 +553,7 @@ export default function SettingsPage() {
           <GroupedSection
             header={t("settings.pro.header")}
             footer={
-              !showPro ? undefined : proActive
+              !showPro ? undefined : pro.proActive
                 ? t("settings.pro.footerActive")
                 : t("settings.pro.footerInactive")
             }
@@ -853,7 +566,7 @@ export default function SettingsPage() {
               isLast={!showPro}
             />
             {showPro && <>
-            {proActive ? (
+            {pro.proActive ? (
               <div className="relative flex items-center gap-3 px-4 min-h-[44px]">
                 <div
                   className="w-[30px] h-[30px] rounded-[7px] flex items-center justify-center flex-shrink-0"
@@ -872,8 +585,9 @@ export default function SettingsPage() {
             ) : (
               <button
                 type="button"
-                onClick={handlePurchasePro}
-                disabled={!newMembershipPurchasesEnabled || purchasing || restoring}
+                // 게스트는 익명 계정에 산 구매를 되찾을 수 없다 — 계정부터 연결하게 한다(lib/useProPurchase).
+                onClick={() => (pro.needsAccount ? router.push("/signup") : void pro.purchase("settings"))}
+                disabled={!PURCHASES_ENABLED || pro.purchasing || pro.restoring}
                 className="w-full relative flex items-center gap-3 px-4 min-h-[44px] text-left disabled:opacity-50"
               >
                 <div
@@ -883,10 +597,14 @@ export default function SettingsPage() {
                   {G.spark}
                 </div>
                 <div className="flex-1 py-[11px] text-[17px] leading-[22px] tracking-[-0.43px] text-[var(--soul)] font-semibold">
-                  US$19.90 · Lifetime · One-time · Coming soon
+                  {pro.purchasing
+                    ? t("settings.pro.processing")
+                    : pro.needsAccount
+                      ? t("onboarding.offer.linkAccount")
+                      : t("settings.pro.buy")}
                 </div>
-                {proPrice && !purchasing && (
-                  <span className="text-[17px] tracking-[-0.43px] text-[var(--label-2)]">US$19.90</span>
+                {pro.price && !pro.purchasing && !pro.needsAccount && (
+                  <span className="text-[17px] tracking-[-0.43px] text-[var(--label-2)]">{pro.price}</span>
                 )}
                 <div className="absolute bottom-0 right-0 h-[0.5px]" style={{ left: 58, background: "var(--sep)" }} />
               </button>
@@ -894,8 +612,8 @@ export default function SettingsPage() {
 
             <button
               type="button"
-              onClick={handleRestorePro}
-              disabled={purchasing || restoring}
+              onClick={() => void pro.restore()}
+              disabled={pro.purchasing || pro.restoring}
               className="w-full flex items-center gap-3 px-4 min-h-[44px] text-left disabled:opacity-50"
             >
               <div
@@ -908,7 +626,7 @@ export default function SettingsPage() {
                 </svg>
               </div>
               <div className="flex-1 py-[11px] text-[17px] leading-[22px] tracking-[-0.43px] text-[var(--label)]">
-                {restoring ? t("settings.pro.restoring") : t("settings.pro.restore")}
+                {pro.restoring ? t("settings.pro.restoring") : t("settings.pro.restore")}
               </div>
             </button>
             </>}
@@ -1148,11 +866,11 @@ export default function SettingsPage() {
 
       {/* ── 결제/복원 결과 안내 (window.alert 대체) ── */}
       <NoticeDialog
-        open={proNotice !== null}
-        title={proNotice?.title ?? ""}
-        description={proNotice?.description}
-        tone={proNotice?.tone}
-        onClose={() => setProNotice(null)}
+        open={pro.notice !== null}
+        title={pro.notice?.title ?? ""}
+        description={pro.notice?.description}
+        tone={pro.notice?.tone}
+        onClose={pro.clearNotice}
       />
     </div>
   );
